@@ -1,0 +1,17 @@
+# Product specification
+
+Status: R, proposed for owner approval. Personas: student applying for programs and job seeker submitting repeated profile information. Their goals are reducing re-entry and verifying provenance, not maximizing automatic fills. Scope: English conventional top-level forms in desktop Chrome. Only user-owned information; initial profile includes name/contact, education, employment, skills/projects/languages and user-defined non-sensitive facts. Human remains responsible for correctness and submission.
+
+## Acceptance by journey
+1. **Account and vault:** user signs in, manually creates and explicitly verifies a fact; ownership checked on every read/write; other user cannot access it. Sign-out invalidates local view. Manual entry has explicit user-attestation provenance; model confidence never equals verification.
+2. **Documents:** upload PDF/DOCX/TXT subject to D03; validate signature/type/size and safe extraction; store private, return processing or rejected state. A candidate cites document and page/section where available; user verifies, edits, rejects or deletes. Image-only PDFs yield no text/OCR disabled.
+3. **Conflict:** normalized key and applicable context/validity detect incompatible current values. Show both sources, freeze mapping for the key, user resolves explicitly, preserve minimal decision history. Do not automatically pick most recent or highest score.
+4. **Form:** explicit inspect captures only allowed visible fields; no current values or URL path/query/fragment sent by default. Proposal cards show destination origin, suggested value, supporting source, reason and status. Approve exactly one field; re-identify and revalidate and fill, reporting failure honestly. No submit action exists.
+5. **Privacy:** export inventory and owned facts/files; delete fact/document/account; show pending and completed states with documented backup exceptions. Disable new reads immediately on delete. No raw secret or personal data in logs.
+6. **Connector:** user connects named client and grants specific scopes. Only five read/draft tools; revocation blocks next call. Client output may be processed by the connected assistant independently of FormPilot's AI router; disclosure and client-specific consent required.
+
+## Field policy
+Allowed input types text, email, tel, number, textarea, select with exact validated option. Positive safe classification is required; uncertain meaning or mixed context becomes manual. No checkboxes, radios, files, custom widgets, cross-origin frames, shadow DOM or dynamic-step adapters in initial slice. Never fill credentials, passwords, OTP, CAPTCHA, payment/banking, government IDs, signatures, legal declarations, consent, demographic/health/other sensitive fields, or consequential attestations. Unknown is manual-only. Avoid transmitting field metadata if it contains current values or sensitive data; labels and options may themselves contain PII, secrets or injected instructions and must be filtered or omitted, not assumed safe.
+
+## Exclusions and states
+No background scanning, portal automation, bypass, automatic submission, enterprise teams, OCR, payments or multi-agent browser access. Loading, offline, no facts, incomplete, conflict, denied permission, quota exhausted, parse failure, no evidence and stale form are first-class states. All externally sourced text is untrusted. A citation validates linkage/ownership, not truth or entailment.
