@@ -1,0 +1,131 @@
+-- PHASE 0 DESIGN SKETCH ONLY. DO NOT APPLY: intentionally aborts every run.
+-- Owner approval, full schema, explicit grants, RLS and cross-tenant tests
+-- must precede creation of an actual versioned migration.
+DO $$ BEGIN RAISE EXCEPTION 'Phase 0 sketch: not an executable migration'; END $$;
+
+-- Everything below is commented out intentionally, including the SQL sketches.
+-- -- Proposed setup (schema location/version to validate in disposable Supabase):
+-- CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions;
+-- CREATE TABLE public.profiles (
+--   owner_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+--   created_at timestamptz NOT NULL DEFAULT now()
+-- );
+-- ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+-- REVOKE ALL ON public.profiles FROM anon, authenticated;
+-- -- Read-only illustration, not a complete policy set; no client write grant.
+-- CREATE POLICY profiles_owner_read ON public.profiles FOR SELECT TO authenticated
+--   USING ((SELECT auth.uid()) = owner_id);
+-- GRANT SELECT ON public.profiles TO authenticated;
+-- -- All other tables, cross-owner foreign keys, private storage policies, controlled
+-- -- mutations, deletion orchestration, indexes, and database tests are outstanding.
+--
+-- -- Illustrative relational outline. This does not grant clients any access.
+-- -- Enforced same-owner foreign keys are shown; indexes, transition procedures,
+-- -- storage policies, conflict race handling and tests remain to be designed.
+-- CREATE TABLE public.profile_facts (
+--   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid NOT NULL REFERENCES auth.users(id),
+--   fact_key text NOT NULL, value jsonb NOT NULL, sensitivity text NOT NULL,
+--   status text NOT NULL CHECK (status IN ('candidate','verified','rejected','expired')),
+--   version integer NOT NULL DEFAULT 1 CHECK (version > 0), created_at timestamptz NOT NULL DEFAULT now(),
+--   UNIQUE(owner_id,id)
+-- );
+-- CREATE TABLE public.documents (
+--   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid NOT NULL REFERENCES auth.users(id),
+--   object_key text NOT NULL, state text NOT NULL, size_bytes bigint NOT NULL CHECK (size_bytes > 0),
+--   sha256 text NOT NULL, deleted_at timestamptz, UNIQUE(owner_id,id), UNIQUE(owner_id,object_key)
+-- );
+-- CREATE TABLE public.document_chunks (
+--   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid NOT NULL REFERENCES auth.users(id),
+--   document_id uuid NOT NULL, ordinal integer NOT NULL CHECK (ordinal >= 0), page integer,
+--   content text NOT NULL, embedding extensions.vector(384), embedding_model text, embedding_version text,
+--   UNIQUE(owner_id,id), UNIQUE(owner_id,document_id,ordinal),
+--   FOREIGN KEY(owner_id,document_id) REFERENCES public.documents(owner_id,id) ON DELETE CASCADE,
+--   CHECK ((embedding IS NULL AND embedding_model IS NULL AND embedding_version IS NULL) OR
+--          (embedding IS NOT NULL AND embedding_model IS NOT NULL AND embedding_version IS NOT NULL))
+-- );
+-- CREATE TABLE public.fact_sources (
+--   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid NOT NULL REFERENCES auth.users(id),
+--   fact_id uuid NOT NULL, chunk_id uuid, source_kind text NOT NULL CHECK (source_kind IN ('manual','document')),
+--   UNIQUE(owner_id,id), FOREIGN KEY(owner_id,fact_id) REFERENCES public.profile_facts(owner_id,id) ON DELETE CASCADE,
+--   FOREIGN KEY(owner_id,chunk_id) REFERENCES public.document_chunks(owner_id,id),
+--   CHECK ((source_kind='manual' AND chunk_id IS NULL) OR (source_kind='document' AND chunk_id IS NOT NULL))
+-- );
+-- CREATE TABLE public.fact_conflicts (
+--   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid NOT NULL REFERENCES auth.users(id),
+--   fact_key text NOT NULL, state text NOT NULL CHECK (state IN ('unresolved','resolved')), UNIQUE(owner_id,id)
+-- );
+-- CREATE TABLE public.fact_conflict_members (
+--   owner_id uuid NOT NULL REFERENCES auth.users(id), conflict_id uuid NOT NULL, fact_id uuid NOT NULL,
+--   PRIMARY KEY(owner_id,conflict_id,fact_id),
+--   FOREIGN KEY(owner_id,conflict_id) REFERENCES public.fact_conflicts(owner_id,id) ON DELETE CASCADE,
+--   FOREIGN KEY(owner_id,fact_id) REFERENCES public.profile_facts(owner_id,id) ON DELETE CASCADE
+-- );
+-- CREATE TABLE public.form_sessions (
+--   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid NOT NULL REFERENCES auth.users(id),
+--   origin text NOT NULL, expires_at timestamptz NOT NULL, UNIQUE(owner_id,id)
+-- );
+-- CREATE TABLE public.form_fields (
+--   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid NOT NULL REFERENCES auth.users(id),
+--   session_id uuid NOT NULL, fingerprint text NOT NULL, kind text NOT NULL, UNIQUE(owner_id,id),
+--   FOREIGN KEY(owner_id,session_id) REFERENCES public.form_sessions(owner_id,id) ON DELETE CASCADE
+-- );
+-- CREATE TABLE public.answer_proposals (
+--   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid NOT NULL REFERENCES auth.users(id),
+--   field_id uuid NOT NULL, version integer NOT NULL CHECK (version>0), status text NOT NULL,
+--   value jsonb, UNIQUE(owner_id,id),
+--   FOREIGN KEY(owner_id,field_id) REFERENCES public.form_fields(owner_id,id) ON DELETE CASCADE
+-- );
+-- CREATE TABLE public.proposal_sources (
+--   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid NOT NULL REFERENCES auth.users(id),
+--   proposal_id uuid NOT NULL, fact_id uuid, chunk_id uuid,
+--   FOREIGN KEY(owner_id,proposal_id) REFERENCES public.answer_proposals(owner_id,id) ON DELETE CASCADE,
+--   FOREIGN KEY(owner_id,fact_id) REFERENCES public.profile_facts(owner_id,id),
+--   FOREIGN KEY(owner_id,chunk_id) REFERENCES public.document_chunks(owner_id,id),
+--   CHECK ((fact_id IS NOT NULL)::integer + (chunk_id IS NOT NULL)::integer = 1)
+-- );
+-- CREATE TABLE public.approval_events (
+--   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid NOT NULL REFERENCES auth.users(id),
+--   proposal_id uuid NOT NULL, proposal_version integer NOT NULL, fingerprint text NOT NULL,
+--   created_at timestamptz NOT NULL DEFAULT now(),
+--   FOREIGN KEY(owner_id,proposal_id) REFERENCES public.answer_proposals(owner_id,id) ON DELETE CASCADE
+-- );
+-- CREATE TABLE public.provider_consents (
+--   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid NOT NULL REFERENCES auth.users(id),
+--   provider text NOT NULL, purpose text NOT NULL, categories text[] NOT NULL, policy_version text NOT NULL,
+--   granted_at timestamptz NOT NULL DEFAULT now(), revoked_at timestamptz
+-- );
+-- CREATE TABLE public.oauth_clients (
+--   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), client_identifier text NOT NULL UNIQUE, display_name text NOT NULL
+-- );
+-- CREATE TABLE public.oauth_grants (
+--   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid NOT NULL REFERENCES auth.users(id),
+--   client_id uuid NOT NULL REFERENCES public.oauth_clients(id), scopes text[] NOT NULL,
+--   expires_at timestamptz, revoked_at timestamptz
+-- );
+-- CREATE TABLE public.audit_events (
+--   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid NOT NULL REFERENCES auth.users(id),
+--   action text NOT NULL, result text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+-- );
+-- CREATE TABLE public.deletion_jobs (
+--   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id uuid NOT NULL REFERENCES auth.users(id),
+--   state text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+-- );
+-- -- Deny-all baseline: enabling RLS without policies is insufficient if a privileged
+-- -- bypass role is used. Explicit grants and operation-specific policies and tests
+-- -- must be written in a later, approved migration; no direct client writes here.
+-- DO $$ DECLARE t text; BEGIN
+--   FOREACH t IN ARRAY ARRAY['profile_facts','documents','document_chunks','fact_sources',
+--     'fact_conflicts','fact_conflict_members','form_sessions','form_fields','answer_proposals',
+--     'proposal_sources','approval_events','provider_consents','oauth_clients','oauth_grants',
+--     'audit_events','deletion_jobs'] LOOP
+--     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY',t);
+--     EXECUTE format('REVOKE ALL ON public.%I FROM anon, authenticated',t);
+--   END LOOP;
+-- END $$;
+-- -- Example intended for controlled user-visible fact reads only after review.
+-- CREATE POLICY facts_owner_read ON public.profile_facts FOR SELECT TO authenticated
+--   USING ((SELECT auth.uid()) = owner_id);
+-- -- No GRANT: deny access until a later approved migration adds explicit grants.
+-- CREATE INDEX fact_owner_key_idx ON public.profile_facts(owner_id, fact_key);
+-- CREATE INDEX chunks_owner_doc_idx ON public.document_chunks(owner_id, document_id);
+-- -- Search function, vector index, conflict-state visibility and storage RLS omitted.

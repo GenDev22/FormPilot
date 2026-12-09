@@ -1,0 +1,2 @@
+# Preserve the attached north star byte-for-byte, including Markdown hard breaks.
+docs/reference/PRODUCT_NORTH_STAR.md whitespace=-blank-at-eol
